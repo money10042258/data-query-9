@@ -1,0 +1,353 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>九類資料查詢｜BB 爬蟲資料庫驗牌</title>
+<style>
+body{font-family:system-ui,'Noto Sans TC',sans-serif;margin:0;background:#0f172a;color:#e2e8f0}
+header{padding:22px 16px 8px;text-align:center}h1{margin:0 0 6px;font-size:26px}.sub{color:#94a3b8;font-size:14px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:14px 10px}
+.tabs button{background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:999px;padding:9px 14px;font-size:15px;cursor:pointer}
+.tabs button.on{background:#0284c7;border-color:#38bdf8;color:#fff;font-weight:700}
+.bar{max-width:1100px;margin:auto;padding:0 14px;display:flex;flex-wrap:wrap;gap:8px}
+.bar input,.bar select{background:#1e293b;color:#fff;border:1px solid #334155;border-radius:10px;padding:11px;font-size:15px}
+#q{flex:2 1 220px}.bar input[type=number]{flex:1 1 110px}.bar select{flex:1 1 140px}
+.bar button{background:#0284c7;color:#fff;border:0;border-radius:10px;padding:11px 18px;font-size:15px;cursor:pointer;font-weight:700}
+#stat{max-width:1100px;margin:12px auto 0;padding:0 14px;color:#7dd3fc;font-size:14px}
+main{max-width:1100px;margin:auto;padding:12px 14px 30px}
+.card{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:13px 15px;margin-bottom:9px}
+.t{font-weight:700;font-size:16px}.d{color:#cbd5e1;font-size:14px;margin-top:4px;word-break:break-all}
+.m{color:#94a3b8;font-size:13px;margin-top:5px}.p{color:#fbbf24;font-weight:700}
+a{color:#38bdf8}.pager{text-align:center;padding:8px}.pager button{background:#1e293b;color:#fff;border:1px solid #334155;border-radius:8px;padding:9px 16px;margin:0 5px;cursor:pointer}
+footer{color:#64748b;font-size:13px;text-align:center;padding:18px;line-height:1.7}
+</style></head><body>
+<header><h1>九類資料查詢</h1><div class="sub">BB 爬蟲資料庫驗牌站｜九類共 <b id="total"></b> 筆｜資料快照 2027-01-01，爬蟲腳本抓取存 SQLite 後匯出</div></header>
+<div class="tabs" id="tabs"></div>
+<div class="bar">
+<input id="q" placeholder="關鍵字：三峽、中山路、台積電、iPhone…">
+<select id="group"></select>
+<input id="pmin" type="number" placeholder="價格下限">
+<input id="pmax" type="number" placeholder="價格上限">
+<select id="sort"><option value="date">日期新到舊</option><option value="plo">價格低到高</option><option value="phi">價格高到低</option></select>
+<button onclick="search(0)">查詢</button>
+</div>
+<div id="stat">載入中…</div><main id="list"></main>
+<div class="pager"><button onclick="search(page-1)">上一頁</button><span id="pg"></span><button onclick="search(page+1)">下一頁</button></div>
+<footer id="foot"></footer>
+<script>
+const META={
+ "實價登錄": {
+  "count": 550172,
+  "files": {
+   "新北市": [
+    "lvr-0.json.gz",
+    100128
+   ],
+   "桃園市": [
+    "lvr-1.json.gz",
+    96640
+   ],
+   "臺中市": [
+    "lvr-2.json.gz",
+    74996
+   ],
+   "高雄市": [
+    "lvr-3.json.gz",
+    67999
+   ],
+   "臺北市": [
+    "lvr-4.json.gz",
+    51639
+   ],
+   "臺南市": [
+    "lvr-5.json.gz",
+    44735
+   ],
+   "新竹縣": [
+    "lvr-6.json.gz",
+    14978
+   ],
+   "彰化縣": [
+    "lvr-7.json.gz",
+    13725
+   ],
+   "宜蘭縣": [
+    "lvr-8.json.gz",
+    11687
+   ],
+   "屏東縣": [
+    "lvr-9.json.gz",
+    10624
+   ],
+   "雲林縣": [
+    "lvr-10.json.gz",
+    10264
+   ],
+   "苗栗縣": [
+    "lvr-11.json.gz",
+    10076
+   ],
+   "新竹市": [
+    "lvr-12.json.gz",
+    7796
+   ],
+   "嘉義縣": [
+    "lvr-13.json.gz",
+    7541
+   ],
+   "基隆市": [
+    "lvr-14.json.gz",
+    6892
+   ],
+   "南投縣": [
+    "lvr-15.json.gz",
+    5636
+   ],
+   "嘉義市": [
+    "lvr-16.json.gz",
+    5540
+   ],
+   "花蓮縣": [
+    "lvr-17.json.gz",
+    4909
+   ],
+   "臺東縣": [
+    "lvr-18.json.gz",
+    2410
+   ],
+   "金門縣": [
+    "lvr-19.json.gz",
+    967
+   ],
+   "澎湖縣": [
+    "lvr-20.json.gz",
+    947
+   ],
+   "連江縣": [
+    "lvr-21.json.gz",
+    43
+   ]
+  },
+  "priceLabel": "總價（萬）",
+  "source": "內政部實價登錄開放資料 115S1-S4 全國買賣+預售+租賃"
+ },
+ "法拍屋": {
+  "count": 61320,
+  "file": "foreclosure.json.gz",
+  "groups": {
+   "高雄市": 12514,
+   "臺南市": 11460,
+   "新北市": 6684,
+   "臺中市": 5209,
+   "雲林縣": 4527,
+   "屏東縣": 4059,
+   "桃園市": 3905,
+   "彰化縣": 3865,
+   "南投縣": 3095,
+   "苗栗縣": 2243,
+   "臺北市": 1926,
+   "新竹市": 969,
+   "新竹縣": 716,
+   "嘉義縣": 70,
+   "花蓮縣": 35,
+   "臺東縣": 24,
+   "澎湖縣": 19
+  },
+  "priceLabel": "最低拍價（萬）",
+  "source": "台灣金服金拍屋公開查詢(法院委託拍賣);司法院法拍站VM連不上;已拍定結案歷史不在公開查詢"
+ },
+ "賣屋": {
+  "count": 5754,
+  "file": "sale.json.gz",
+  "groups": {
+   "臺北市": 336,
+   "雲林縣": 335,
+   "南投縣": 332,
+   "桃園市": 326,
+   "臺南市": 326,
+   "宜蘭縣": 323,
+   "嘉義市": 313,
+   "屏東縣": 310,
+   "臺中市": 302,
+   "新竹市": 302,
+   "新竹縣": 301,
+   "高雄市": 299,
+   "嘉義縣": 297,
+   "苗栗縣": 294,
+   "彰化縣": 294,
+   "新北市": 291,
+   "基隆市": 273,
+   "花蓮縣": 273,
+   "臺東縣": 118,
+   "金門縣": 59,
+   "澎湖縣": 26,
+   "591售屋三峽": 20,
+   "連江縣": 4
+  },
+  "priceLabel": "總價（萬）",
+  "source": "591售屋公開列表(Scrapling)"
+ },
+ "租屋": {
+  "count": 4746,
+  "file": "rent.json.gz",
+  "groups": {
+   "臺北市": 353,
+   "新竹縣": 352,
+   "苗栗縣": 351,
+   "高雄市": 348,
+   "新竹市": 347,
+   "臺中市": 340,
+   "桃園市": 332,
+   "新北市": 328,
+   "臺南市": 307,
+   "基隆市": 282,
+   "彰化縣": 261,
+   "宜蘭縣": 225,
+   "雲林縣": 160,
+   "花蓮縣": 151,
+   "591三峽整層": 148,
+   "屏東縣": 148,
+   "嘉義市": 114,
+   "嘉義縣": 103,
+   "南投縣": 75,
+   "金門縣": 13,
+   "臺東縣": 7,
+   "澎湖縣": 1
+  },
+  "priceLabel": "租金（萬/月）",
+  "source": "591租屋公開列表(Scrapling)"
+ },
+ "財報": {
+  "count": 3272,
+  "file": "finance.json.gz",
+  "groups": {
+   "每月營業收入-t187ap05_L": 1090,
+   "綜合損益表-t187ap06_L_ci": 1056,
+   "資產負債表-t187ap07_L_ci": 1056,
+   "綜合損益表-t187ap06_L_fh": 13,
+   "資產負債表-t187ap07_L_fh": 13,
+   "綜合損益表-t187ap06_L_basi": 10,
+   "資產負債表-t187ap07_L_basi": 10,
+   "綜合損益表-t187ap06_L_ins": 5,
+   "資產負債表-t187ap07_L_ins": 5,
+   "綜合損益表-t187ap06_L_mim": 4,
+   "資產負債表-t187ap07_L_mim": 4,
+   "綜合損益表-t187ap06_L_bd": 3,
+   "資產負債表-t187ap07_L_bd": 3
+  },
+  "priceLabel": "營收（億）",
+  "source": "TWSE證交所OpenAPI官方開放資料"
+ },
+ "標案": {
+  "count": 1393,
+  "file": "tender.json.gz",
+  "groups": {
+   "中小企業署決標公告": 986,
+   "中小企業署招標公告": 352,
+   "臺北市": 34,
+   "臺南市": 18,
+   "臺中市": 3
+  },
+  "priceLabel": "採購金額（萬）",
+  "source": "臺南市政府採購公告開放資料(Scrapling)"
+ },
+ "電商": {
+  "count": 100,
+  "file": "ecommerce.json.gz",
+  "groups": {
+   "PChome-iphone": 20,
+   "PChome-冷氣": 20,
+   "PChome-筆電": 20,
+   "PChome-冰箱": 20,
+   "PChome-洗衣機": 20
+  },
+  "priceLabel": "價格（萬）",
+  "source": "PChome24h公開搜尋JSON;momo擋403"
+ },
+ "職缺": {
+  "count": 74,
+  "file": "jobs.json.gz",
+  "groups": {
+   "518-資料庫": 29,
+   "518-工程師": 23,
+   "518-python": 14,
+   "518-水電": 5,
+   "518-量化": 3
+  },
+  "priceLabel": "",
+  "source": "518人力銀行公開頁(Scrapling);104擋403"
+ },
+ "新聞": {
+  "count": 40,
+  "file": "news.json.gz",
+  "groups": {
+   "中央社-politics": 18,
+   "中央社-local": 6,
+   "桃園市": 2,
+   "基隆市": 2,
+   "臺中市": 2,
+   "彰化縣": 1,
+   "連江縣": 1,
+   "新竹縣": 1,
+   "新北市": 1,
+   "臺北市": 1,
+   "南投縣": 1,
+   "高雄市": 1,
+   "金門縣": 1,
+   "臺南市": 1,
+   "臺東縣": 1
+  },
+  "priceLabel": "",
+  "source": "中央社RSS公開訂閱"
+ }
+};
+const CATS=Object.keys(META);let cat='法拍屋',rows=[],filtered=[],page=0;const PAGE=50;
+document.getElementById('total').textContent=CATS.reduce((s,c)=>s+META[c].count,0).toLocaleString();
+const tabs=document.getElementById('tabs');
+CATS.forEach(c=>{const b=document.createElement('button');b.textContent=c+' '+META[c].count.toLocaleString();b.onclick=()=>load(c);b.id='tab-'+c;tabs.appendChild(b)});
+async function fetchGz(url){const r=await fetch(url);if(!r.ok)throw new Error(url+' '+r.status);
+ if(!('DecompressionStream' in window))throw new Error('瀏覽器太舊不支援解壓，請用新版 Chrome');
+ const stream=r.body.pipeThrough(new DecompressionStream('gzip'));
+ return JSON.parse(await new Response(stream).text());}
+async function load(c){cat=c;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.id==='tab-'+c));
+ const g=document.getElementById('group');g.innerHTML='';
+ const stat=document.getElementById('stat');
+ if(c==='實價登錄'){Object.entries(META[c].files).forEach(([k,v])=>{const o=document.createElement('option');o.value=k;o.textContent=k+'（'+v[1].toLocaleString()+'筆）';g.appendChild(o)});
+  g.onchange=()=>loadLvr();await loadLvr();return;}
+ g.onchange=null;
+ const all=document.createElement('option');all.value='';all.textContent='全部縣市/分類';g.appendChild(all);
+ Object.entries(META[c].groups).forEach(([k,v])=>{const o=document.createElement('option');o.value=k;o.textContent=k+'（'+v.toLocaleString()+'）';g.appendChild(o)});
+ stat.textContent='載入 '+c+' 資料中…';
+ try{rows=await fetchGz('data/'+META[c].file);}catch(e){stat.textContent='載入失敗：'+e.message;return;}
+ document.getElementById('pmin').placeholder=(META[c].priceLabel||'價格')+' 下限';
+ document.getElementById('pmax').placeholder=(META[c].priceLabel||'價格')+' 上限';
+ search(0);}
+async function loadLvr(){const county=document.getElementById('group').value||'新北市';
+ document.getElementById('group').value=county;
+ document.getElementById('stat').textContent='載入實價登錄 '+county+' 中…';
+ try{const raw=await fetchGz('data/'+META['實價登錄'].files[county][0]);
+  rows=raw.map(r=>[county,r[0],r[1],r[2],r[4],'https://plvr.land.moi.gov.tw/DownloadOpenData',r[3]]);}
+ catch(e){document.getElementById('stat').textContent='載入失敗：'+e.message;return;}
+ document.getElementById('pmin').placeholder='總價（萬）下限';document.getElementById('pmax').placeholder='總價（萬）上限';
+ search(0);}
+function esc(s){return String(s??'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]))}
+function search(p){const q=document.getElementById('q').value.trim();
+ const gv=cat==='實價登錄'?'':document.getElementById('group').value;
+ const lo=parseFloat(document.getElementById('pmin').value),hi=parseFloat(document.getElementById('pmax').value);
+ filtered=rows.filter(r=>(!gv||r[0]===gv)&&(!q||(r[2]+r[3]+r[6]).includes(q))
+  &&(isNaN(lo)||(r[4]!=null&&r[4]>=lo))&&(isNaN(hi)||(r[4]!=null&&r[4]<=hi)));
+ const s=document.getElementById('sort').value;
+ if(s==='plo')filtered.sort((a,b)=>(a[4]??1e18)-(b[4]??1e18));
+ else if(s==='phi')filtered.sort((a,b)=>(b[4]??-1)-(a[4]??-1));
+ else filtered.sort((a,b)=>String(b[1]).localeCompare(String(a[1])));
+ const pages=Math.max(1,Math.ceil(filtered.length/PAGE));
+ page=Math.min(Math.max(0,p),pages-1);
+ const slice=filtered.slice(page*PAGE,page*PAGE+PAGE);
+ document.getElementById('list').innerHTML=slice.map(r=>
+  `<div class="card"><div class="t">${esc(r[2])}</div><div class="d">${esc(r[3])}</div>
+   <div class="m">${esc(r[0])}｜${esc(r[1])}｜${esc(r[6])}${r[4]!=null?'｜<span class="p">'+esc(META[cat].priceLabel)+' '+r[4].toLocaleString()+'</span>':''}
+   ${r[5]?'｜<a href="'+esc(r[5])+'" target="_blank" rel="noopener">原始連結</a>':''}</div></div>`).join('')||'<p>查無資料，換關鍵字或放寬價格。</p>';
+ document.getElementById('pg').textContent='第 '+(page+1)+' / '+pages+' 頁';
+ document.getElementById('stat').textContent=cat+'：資料庫共 '+META[cat].count.toLocaleString()+' 筆，本次載入 '+rows.length.toLocaleString()+' 筆，符合查詢 '+filtered.length.toLocaleString()+' 筆。來源：'+META[cat].source;
+ window.scrollTo(0,0);}
+document.getElementById('q').addEventListener('keydown',e=>{if(e.key==='Enter')search(0)});
+document.getElementById('foot').innerHTML='誠實標示：實價登錄為內政部開放資料 2026 全年全國；法拍為台灣金服公告（非司法院全台法拍）；賣屋/租屋為 591 最新在架快照非歷史成交；財報為 TWSE 最新期；標案為替代開放資料（全國 PCC 站連不上）；電商/職缺/新聞為關鍵字與 RSS 樣本累積。價格以原始公告為準，投標/買賣前請查原始連結。';
+load('法拍屋');
+</script></body></html>
